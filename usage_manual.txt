@@ -1,46 +1,42 @@
-# NVDR Study - Usage & Maintenance Manual
+# NVDR Study — Usage & Maintenance Manual
 
-This document explains how to update, maintain, and deploy the NVDR Interactive Dashboard.
+This project tracks SET100 NVDR foreign flow and builds a modern 3-tab interactive dashboard plus a single printable infographic PNG directly at the repository root (served on GitHub Pages from `main`).
 
-## 1. Local Setup
-Ensure you have the required Python libraries installed:
+## 1. Requirements
+Install the Python dependencies (plus Microsoft Edge or Google Chrome for rendering `infographic.png`):
 ```bash
-pip install pandas requests beautifulsoup4 matplotlib seaborn
+pip install pandas requests beautifulsoup4 playwright
 ```
 
-## 2. Weekly Data Update (The "Sync" Workflow)
-To add the latest weekly data without downloading the entire history again:
+## 2. Daily / Weekly Sync Workflow
+To incrementally download only new trading days and rebuild `index.html`, `web_data.js`, and `infographic.png`:
+```bash
+python nvdr_study.py --sync
+```
+Optional flags:
+- `--start 2020-01-01 --end 2026-12-31`: override date bounds (defaults to `2020-01-01` through today).
+- `--output-dir NVDR_SET100_since2000`: directory holding `raw/*.csv` (default: `NVDR_SET100_since2000`).
+- `--site-dir .`: directory for main `index.html`, `web_data.js`, and `infographic.png` (default: repo root `.`).
+- `--build-only`: skip SETSMART network fetch and rebuild dashboard + infographic directly from existing `raw/*.csv`.
+- `--infographic-start YYYY-MM-DD`: override start date for `infographic.png` (default: YTD of latest data date).
+- `--no-infographic`: skip generating `infographic.png`.
 
-1.  Open your terminal.
-2.  Run the sync command (change the `--end` date to today):
-    ```bash
-    python nvdr_study.py --start 2020-01-01 --end 2026-04-30 --sync --output-dir NVDR_MASTER
-    ```
-    *   **--sync**: Crucial. Tells the script to look at your existing `raw/*.csv` files and only fetch missing dates.
-    *   **--output-dir**: Always use the same folder name so the script can find your previous data.
+## 3. Output Structure (Main Branch / GitHub Pages)
+Only the essential files are generated at the repo root:
+- `index.html` — Main 3-tab interactive dashboard (`Summary`, `Sector`, `Individual`)
+- `web_data.js` — Compact NVDR dataset (works both on GitHub Pages and local `file://`)
+- `infographic.png` — Single publication-ready UOB Kay Hian NVDR summary infographic
+- `NVDR_SET100_since2000/raw/*.csv` — Synced daily raw history per symbol
 
-3.  The script will generate a fresh `web_data.json` and `dashboard.html` inside the `NVDR_MASTER` folder.
+## 4. Publishing to GitHub Pages
+Because `index.html` is generated directly at the root of `main`, simply commit and push:
+```bash
+git add index.html web_data.js infographic.png NVDR_SET100_since2000/raw
+git commit -m "NVDR daily sync YYYY-MM-DD"
+git push origin main
+```
 
-## 3. Deploying to the Web (Git / GitHub Pages)
-To update your live website:
-
-1.  Go to your output folder (e.g., `NVDR_MASTER`).
-2.  Rename `dashboard.html` to `index.html`.
-3.  Copy/Upload these 3 files to your Git repository:
-    *   `index.html`
-    *   `web_data.json`
-    *   `UOBKH_logo.png`
-4.  Commit and Push. Your website will update automatically.
-
-## 4. Maintenance & Safety
-*   **Keep the `raw/` folder safe**: This folder contains the CSVs used for syncing. If you delete it, the `--sync` command will fail, and you will have to download the full history (~6 years) again.
-*   **Cookie Expiry**: If the script fails with "No data collected", your session cookie in `session_cookie.txt` has likely expired. Log in to SETSMART again, copy the new cookie header, and update the file.
-*   **Adding New Stocks**: To add more stocks to the universe, edit `stock_list.txt` and run the script (without `--sync` the first time for the new stocks).
-
-## 5. Troubleshooting
-*   **Dashboard is blank**: Ensure `web_data.json` is in the same folder as `index.html`.
-*   **Local file error**: If opening `index.html` locally shows a "Failed to load" error, run a local server:
-    ```bash
-    python -m http.server 8000
-    ```
-    Then visit `http://localhost:8000`.
+## 5. Maintenance Notes
+- **Keep `NVDR_SET100_since2000/raw/` safe**: `--sync` reads the latest date per CSV so only missing days are fetched.
+- **Session Cookie**: If fetching fails, refresh the SETSMART Cookie header in `session_cookie.txt` (git-ignored).
+- **Universe Updates**: Edit `set100_list.txt` and `set100_list.csv`, then run `python nvdr_study.py --sync`.
